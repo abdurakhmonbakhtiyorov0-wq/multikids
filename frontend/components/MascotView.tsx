@@ -33,7 +33,7 @@ const MOOD_LABEL: Record<Mood, string> = {
   wearing_rewards: "Mukofotlari bilan",
 };
 
-export function MascotView(props: MascotProps & { className?: string; compact?: boolean }) {
+export function MascotView(props: MascotProps & { className?: string; compact?: boolean; hideLabel?: boolean; fps?: number }) {
   const t = useT();
   const webgl = useWebGL();
   const [reduced, setReduced] = useState(false);
@@ -74,9 +74,9 @@ export function MascotView(props: MascotProps & { className?: string; compact?: 
           </p>
         </div>
       )}
-      <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-blue-700 shadow-sm">
+      {!props.hideLabel && <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-blue-700 shadow-sm">
         {t(MOOD_LABEL[props.mood])}
-      </span>
+      </span>}
     </div>
   );
 }

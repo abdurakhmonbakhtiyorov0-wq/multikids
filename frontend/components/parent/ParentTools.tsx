@@ -141,9 +141,10 @@ function WeeklyReport({ data, childId, childName }: { data: ParentInsights; chil
       </div>
       {mail.msg && <p className={`mb-3 text-sm font-bold ${mail.ok ? "text-emerald-700" : "text-rose-700"}`}>{mail.msg}</p>}
       <p className="mb-3 text-sm text-slate-500">{t("Oxirgi 7 kun, o‘tgan hafta bilan solishtirganda")}</p>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stat(t("Mashg‘ulot vaqti"), `${w.current.minutes} ${t("daq")}`, w.current.minutes, w.previous.minutes)}
         {stat(t("Testlar"), String(w.current.tests), w.current.tests, w.previous.tests)}
+        {stat(t("Darslik mashqlari"), String(w.current.lessons), w.current.lessons, w.previous.lessons)}
         {stat(t("O‘rtacha aniqlik"), w.current.accuracy == null ? "–" : `${w.current.accuracy}%`, w.current.accuracy, w.previous.accuracy, "%")}
       </div>
       <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
@@ -608,6 +609,7 @@ function Compare({ rows, selected }: { rows: ParentInsights["compare"]; selected
             <tr>
               <th className="py-2">{t("Ism")}</th>
               <th>{t("Testlar")}</th>
+              <th>{t("Darslik mashqlari")}</th>
               <th>{t("Vaqt")}</th>
               <th>{t("Aniqlik")}</th>
               <th>{t("Daraja")}</th>
@@ -622,6 +624,7 @@ function Compare({ rows, selected }: { rows: ParentInsights["compare"]; selected
                   {r.grade ? <span className="ml-1 text-xs font-normal text-slate-500">{gradeLabel(t, r.grade)}</span> : null}
                 </td>
                 <td>{r.tests}</td>
+                <td>{r.lessons}</td>
                 <td>
                   {r.minutes} {t("daq")}
                 </td>

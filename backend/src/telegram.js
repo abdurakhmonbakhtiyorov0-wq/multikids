@@ -168,13 +168,13 @@ async function setState(userId, state) {
 async function todayStats(child, ids) {
   const day = dayInZone(new Date(), child.timezone);
   const [act, res] = await Promise.all([
-    pool.query("SELECT coalesce(sum(quizzes),0)::int AS q, coalesce(sum(duration_sec),0)::int AS s FROM daily_activity WHERE child_id = ANY($1::uuid[]) AND day = $2", [ids, day]),
+    pool.query("SELECT coalesce(sum(quizzes),0)::int AS q, coalesce(sum(lessons),0)::int AS l, coalesce(sum(duration_sec),0)::int AS s FROM daily_activity WHERE child_id = ANY($1::uuid[]) AND day = $2", [ids, day]),
     pool.query(
       "SELECT round(avg(accuracy))::int AS acc FROM results WHERE child_id = ANY($1::uuid[]) AND (created_at AT TIME ZONE $2)::date = $3::date",
       [ids, child.timezone, day],
     ),
   ]);
-  return { tests: act.rows[0].q, minutes: Math.round(act.rows[0].s / 60), accuracy: res.rows[0].acc };
+  return { tests: act.rows[0].q, lessons: act.rows[0].l, minutes: Math.round(act.rows[0].s / 60), accuracy: res.rows[0].acc };
 }
 
 // ---------- Ekranlar ----------
@@ -201,6 +201,7 @@ async function mainScreen(user) {
     "",
     `⏱ Bugun: <b>${t.minutes} daq</b>${goal ? ` / ${goal} daq` : ""}`,
     goal ? `${bar(t.minutes, goal)} ${Math.min(100, Math.round((t.minutes / goal) * 100))}%` : null,
+    `📖 Darslik mashqlari: <b>${t.lessons}</b>`,
     `📝 Testlar: <b>${t.tests}</b>${t.accuracy != null ? ` · 🎯 Aniqlik: <b>${t.accuracy}%</b>` : ""}`,
     `🚦 Holat: ${status}`,
     "",
@@ -224,6 +225,7 @@ async function todayScreen(user) {
     a.limitMinutes ? `⛔ Limit: ${a.limitMinutes} daq${a.blocked === "daily-limit" ? " — <b>yetdi</b>" : ""}` : "⛔ Limit: cheklanmagan",
     a.allowedFrom != null ? `🕒 Ruxsat: ${String(a.allowedFrom).padStart(2, "0")}:00–${String(a.allowedTo).padStart(2, "0")}:00` : null,
     "",
+    `📖 Darslik mashqlari: <b>${t.lessons}</b>`,
     `📝 Testlar: <b>${t.tests}</b>`,
     t.accuracy != null ? `🎯 O‘rtacha aniqlik: <b>${t.accuracy}%</b> ${bar(t.accuracy, 100)}` : "🎯 Bugun hali test yo‘q",
     `🔥 Seriya: <b>${child.current_streak} kun</b> (eng uzun: ${child.best_streak})`,
@@ -246,6 +248,7 @@ async function weekScreen(user) {
     "",
     `⏱ Vaqt: <b>${w.current.minutes} daq</b>${d(w.current.minutes, w.previous.minutes)}`,
     `📝 Testlar: <b>${w.current.tests}</b>${d(w.current.tests, w.previous.tests)}`,
+    `📖 Darslik mashqlari: <b>${w.current.lessons}</b>${d(w.current.lessons, w.previous.lessons)}`,
     `🎯 Aniqlik: <b>${w.current.accuracy ?? "–"}${w.current.accuracy != null ? "%" : ""}</b>${d(w.current.accuracy, w.previous.accuracy, "%")}`,
     "",
     `<code>${spark}</code>`,

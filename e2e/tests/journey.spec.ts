@@ -504,6 +504,48 @@ test("darsliklar faqat o‘z sinfi uchun: 2-sinf o‘z kitoblarini ko‘radi", a
   await expect(page.getByText("Raund 1/6")).toBeVisible();
 });
 
+test("darslik natijasi hisobda: ball beriladi, belgi boshqa qurilmada ham turadi, ota-ona ko‘radi", async ({ page, request }) => {
+  await loginViaApi(page, request, { grade: 2, subject: "mathematics", mascot: "kitobdost", gender: "boy" });
+  const openLesson = async () => {
+    await page.goto("/darsliklar");
+    await page.getByRole("button", { name: /^Matematika/ }).click();
+    await page.getByRole("searchbox", { name: "Mavzuni qidirish" }).fill("31 + 9");
+  };
+  const lesson = page.getByRole("button", { name: /31 \+ 9 ko‘rinishida/ }).first();
+  await openLesson();
+  await lesson.click();
+  const answers = page.locator("main > section").last().getByRole("button");
+  let right = 0;
+  for (let i = 0; i < 6; i++) {
+    await expect(page.getByText(`Raund ${i + 1}/6`)).toBeVisible();
+    const reply = page.waitForResponse((r) => r.url().includes("/api/books/answer"));
+    await answers.first().click();
+    if ((await (await reply).json()).correct) right++;
+    await page.getByRole("button", { name: /Keyingisi|Natijani ko‘rish/ }).click();
+  }
+  await expect(page.getByText(`${right} / 6`)).toBeVisible();
+  if (right) await expect(page.getByText(`+${right * 5} ball`)).toBeVisible();
+  await page.screenshot({ path: "test-results/darslik-ball.png" });
+
+  // Boshqa qurilma: qurilma xotirasida hech narsa yo‘q, belgi serverdan keladi
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("multikids-books-done")))).toEqual([]);
+  await openLesson();
+  await expect(page.getByRole("button", { name: /31 \+ 9 ko‘rinishida.*Bajarilgan/ })).toBeVisible();
+
+  await page.goto("/parent");
+  await page.getByLabel("Yangi PIN-kod").fill("4321");
+  await page.getByLabel(/Hisob paroli/).fill("secret123");
+  await page.getByRole("button", { name: "PIN o‘rnatish va kirish" }).click();
+  await expect(page.getByRole("heading", { name: "Darsliklar bo‘yicha" })).toBeVisible();
+  await expect(page.getByText(/^1 \/ \d+ dars/)).toBeVisible();
+  const card = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "Darsliklar bo‘yicha" }) }).last();
+  await expect(card).toContainText(`${right}/6`);
+  await card.screenshot({ path: "test-results/ota-ona-darslik.png" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await card.screenshot({ path: "test-results/ota-ona-darslik-telefon.png" });
+});
+
 test("1-sinf matematika va tabiiy fanlar darsliklari: sanash rasmlari ikonka, savollar o‘ynaladi", async ({ page, request }) => {
   await loginViaApi(page, request, { grade: 1, subject: "mathematics", mascot: "kitobdost", gender: "boy" });
   await page.goto("/darsliklar");
@@ -553,4 +595,22 @@ test("1-sinf ingliz tili darsligi: rasmdagi so‘z, ma’nosi, ibora — ikonkal
     await page.getByRole("button", { name: /Keyingisi|Natijani ko‘rish/ }).click();
   }
   await expect(page.getByRole("button", { name: /Yana o‘ynash/ })).toBeVisible();
+});
+
+test("bosh sahifada shaxmat kartasi: mehmonda ham, kirgan bolada ham; telefon burilganda sahifa kengayib ketmaydi", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Shaxmat.*Ko‘rish/s }).click();
+  await page.waitForURL("**/shaxmat");
+  await loginViaApi(page, request);
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: /Shaxmat: o‘yna/ }).click();
+  await page.waitForURL("**/shaxmat");
+  for (const url of ["/dashboard", "/quiz?mode=test&level=1"]) {
+    await page.setViewportSize({ width: 820, height: 400 });
+    await page.goto(url);
+    await expect(page.locator("canvas").first()).toBeVisible();
+    await page.waitForTimeout(1200);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  }
 });

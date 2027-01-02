@@ -105,6 +105,16 @@ const TOPIC_BY_ID = new Map(BOOKS.flatMap((b) => b.sections.flatMap((s) => s.top
 const bookInfo = (b) => ({ id: b.id, title: b.title, part: b.part, grade: b.grade, subject: b.subject, authors: b.authors });
 const ownQuestions = (b) => b.sections.flatMap((s) => s.topics.filter((tp) => !tp.review).flatMap((tp) => tp.questions));
 
+/** Dars haqida qisqa ma’lumot (natijalar va ota-ona hisoboti uchun); dars olib tashlangan bo‘lsa — null. */
+export function topicInfo(topicId) {
+  const f = TOPIC_BY_ID.get(topicId);
+  return f ? { topic: f.topic.title, review: f.topic.review, book: f.book.title, part: f.book.part } : null;
+}
+
+/** Shu sinf va fan darsliklaridagi darslar soni (takrorlashsiz). */
+export const lessonCounts = (grade, subject) =>
+  BOOKS.filter((b) => b.grade === grade && b.subject === subject).reduce((n, b) => n + b.sections.reduce((m, s) => m + s.topics.filter((x) => !x.review).length, 0), 0);
+
 export const allBookQuestions = () => [...QUESTION_BY_ID.values()];
 
 export function listBooks(grade) {

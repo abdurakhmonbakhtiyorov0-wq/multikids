@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { BookOpen, ChartColumn, CircleCheck, CircleX, ClipboardList, RotateCcw, ShieldCheck, Sparkles, Swords, Trophy, type LucideIcon } from "lucide-react";
+import { BookOpen, ChartColumn, ChessKnight, CircleCheck, CircleX, ClipboardList, RotateCcw, ShieldCheck, Sparkles, Swords, Trophy, type LucideIcon } from "lucide-react";
 import { AppHeader, Ico, PageLoader, btnClass } from "@/components/ui";
 import { nextStepFor, rememberNext, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -14,9 +14,10 @@ import { useI18n, useT } from "@/lib/i18n";
 type Sample = { id: string; subject: Subject; prompt: string; options: string[]; correctIndex: number; explanation: string | null };
 
 const FEATURES: { icon: LucideIcon; title: string; text: string; href: string; tint: string }[] = [
-  { icon: BookOpen, title: "Maktab darsliklari", text: "1- va 4-sinf darsliklarining har bir darsi bo‘yicha mashqlar. Ro‘yxatdan o‘tmasdan ko‘rib chiqing.", href: "/darsliklar", tint: "bg-sky-100 text-sky-700" },
+  { icon: BookOpen, title: "Maktab darsliklari", text: "1–4-sinf darsliklarining har bir darsi bo‘yicha mashqlar. Ro‘yxatdan o‘tmasdan ko‘rib chiqing.", href: "/darsliklar", tint: "bg-sky-100 text-sky-700" },
   { icon: ClipboardList, title: "5 bosqichli testlar", text: "6 ta fan, osondan qiyinga. Har bir to‘g‘ri javob uchun ball va qahramonga mukofot.", href: "/tests", tint: "bg-violet-100 text-violet-700" },
   { icon: Swords, title: "Duel", text: "Boshqa bola bilan 60 soniyalik bellashuv: kim ko‘proq to‘g‘ri javob bersa — g‘olib. Reyting va unvonlar.", href: "/duel", tint: "bg-rose-100 text-rose-700" },
+  { icon: ChessKnight, title: "Shaxmat", text: "Onlayn raqib yoki robot bilan o‘ynang, kun masalasini yeching, shaxmatni noldan o‘rganing.", href: "/shaxmat", tint: "bg-amber-100 text-amber-800" },
   { icon: ShieldCheck, title: "Ota-ona nazorati", text: "Natijalar, kuchsiz mavzular, kunlik vaqt chegarasi va Telegram orqali hisobot.", href: "/parent", tint: "bg-emerald-100 text-emerald-700" },
 ];
 
@@ -43,7 +44,7 @@ function Landing() {
             <p className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-extrabold text-amber-900">
               <Ico icon={Sparkles} /> {t("1–4-sinf o‘quvchilari uchun")}
             </p>
-            <h1 className="mt-4 text-4xl font-black leading-tight text-blue-950 sm:text-5xl">{t("O‘yin orqali o‘qish: testlar, darsliklar va duel")}</h1>
+            <h1 className="mt-4 text-4xl font-black leading-tight text-blue-950 sm:text-5xl">{t("O‘yin orqali o‘qish: testlar, darsliklar, duel va shaxmat")}</h1>
             <p className="mt-4 max-w-xl text-lg font-semibold text-slate-600">
               {t("Matematika, ona tili, o‘qish, tabiiy fanlar, ingliz va rus tili. Bola savol yechadi, ball to‘playdi va qahramonini kiyintiradi; ota-ona esa natijalarni kuzatadi.")}
             </p>
@@ -69,9 +70,9 @@ function Landing() {
           <h2 id="features-title" className="text-2xl font-black text-blue-950">
             {t("Saytda nimalar bor")}
           </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map((f) => (
-              <Link key={f.href} href={f.href} className="group rounded-3xl bg-white p-5 ring-2 ring-blue-100 transition hover:-translate-y-0.5 hover:ring-blue-300">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            {FEATURES.map((f, i) => (
+              <Link key={f.href} href={f.href} className={`group rounded-3xl bg-white p-5 ring-2 ring-blue-100 transition hover:-translate-y-0.5 hover:ring-blue-300 ${i < 3 ? "lg:col-span-2" : "lg:col-span-3"} ${i === FEATURES.length - 1 ? "sm:col-span-2" : ""}`}>
                 <span className={`grid size-12 place-items-center rounded-2xl ${f.tint}`}>
                   <f.icon aria-hidden className="size-6" />
                 </span>
@@ -201,7 +202,7 @@ function SampleQuiz() {
         <div className="mt-5 text-center">
           <Trophy aria-hidden className="mx-auto size-12 text-amber-500" />
           <p className="mt-2 text-2xl font-black text-blue-950">{t("{n} / {total} to‘g‘ri!", { n: right, total: items!.length })}</p>
-          <p className="mt-1 font-semibold text-slate-600">{t("Ro‘yxatdan o‘tsangiz, ball, mukofot va natijalar saqlanadi, duel ham ochiladi.")}</p>
+          <p className="mt-1 font-semibold text-slate-600">{t("Ro‘yxatdan o‘tsangiz, ball, mukofot va natijalar saqlanadi, duel va shaxmat ham ochiladi.")}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             <Link href="/register" onClick={() => rememberNext("/tests")} className={btnClass("primary")}>
               <Ico icon={ChartColumn} /> {t("Natijani saqlash uchun ro‘yxatdan o‘tish")}

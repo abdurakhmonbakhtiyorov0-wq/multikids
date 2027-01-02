@@ -7,7 +7,7 @@ import { REWARDS, rewardLook, type RewardId } from "@/lib/data";
 import { Ico } from "@/components/ui";
 import { MascotView } from "@/components/MascotView";
 import type { Mood, Reaction } from "@/components/three/Mascot";
-import { api, type Bi, type BookAnswer, type BookGame, type User } from "@/lib/api";
+import { api, type Bi, type BookAnswer, type BookGame, type BookResult, type User } from "@/lib/api";
 import { useI18n, useT } from "@/lib/i18n";
 import { confetti, playSound } from "@/lib/effects";
 import { speak } from "@/lib/voice";
@@ -43,8 +43,8 @@ export type KidQuizProps = {
   onBack: () => void;
   /** Natija ekranidagi «Keyingisi»: darslikdagi keyingi darsni ochadi (bo‘lmasa tugma ko‘rinmaydi). */
   onNext?: () => void;
-  /** O‘yin tugaganda: to‘g‘ri javoblar soni, jami savollar va yulduzlar (0–3). */
-  onFinish?: (score: number, total: number, stars: number) => void;
+  /** Oxirgi javobdan keyin: serverda saqlangan natija (ball, yulduzlar). */
+  onResult?: (result: BookResult) => void;
 };
 
 /**
@@ -53,7 +53,7 @@ export type KidQuizProps = {
  *   2) markazda: 3D qahramon va bitta qisqa savol (rasm bilan);
  *   3) pastda: 2–3 ta katta, rangli javob tugmasi.
  */
-export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBack, onNext, onFinish }: KidQuizProps) {
+export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBack, onNext, onResult }: KidQuizProps) {
   const t = useT();
   const { locale } = useI18n();
   const sound = user.child?.soundEnabled ?? true;
@@ -69,6 +69,7 @@ export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBac
   const [chosen, setChosen] = useState<number | null>(null);
   const [answer, setAnswer] = useState<BookAnswer | null>(null);
   const [score, setScore] = useState(0);
+  const [result, setResult] = useState<BookResult | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mood, setMood] = useState<Mood>("thinking");
@@ -113,6 +114,10 @@ export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBac
     try {
       const r = await api<BookAnswer>("/api/books/answer", { method: "POST", body: { quizId, questionId: g.id, answer: i } });
       setAnswer(r);
+      if (r.result) {
+        setResult(r.result);
+        onResult?.(r.result);
+      }
       if (r.correct) {
         setScore((s) => s + 1);
         playSound("correct", sound);
@@ -154,7 +159,6 @@ export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBac
       return;
     }
     const good = score >= Math.ceil(total * 0.6);
-    onFinish?.(score, total, score >= Math.ceil(total * 0.9) ? 3 : good ? 2 : score > 0 ? 1 : 0);
     setMood(good ? "celebrating" : equipped.length ? "wearing_rewards" : "idle");
     setReaction((p) => ({ kind: "celebrate", nonce: p.nonce + 1 }));
     say(good ? "finishGood" : "finishTry", 500);
@@ -238,6 +242,16 @@ export function KidQuiz({ user, quizId, title, games, tx, busy, onRestart, onBac
             <p className="mt-2 text-3xl font-black text-blue-950">
               {score} / {total}
             </p>
+            {result && (result.points > 0 || score > 0) && (
+              <p className={`mx-auto mt-2 w-fit rounded-full px-4 py-1.5 text-base font-black ${result.points > 0 ? "bg-amber-100 text-amber-900" : "bg-blue-50 text-blue-800"}`}>
+                {result.points > 0 ? t("+{n} ball", { n: result.points }) : t("Bu savollar uchun ballni oldin olgansan")}
+              </p>
+            )}
+            {result?.newAchievements.map((a) => (
+              <p key={a.id} className="mt-2 text-base font-black text-emerald-800">
+                {t("Yangi yutuq:")} {t(a.title)}
+              </p>
+            ))}
             <p className="mt-1 text-base font-bold text-slate-600">{stars === 3 ? t("Ajoyib! Sen bu mavzuni yaxshi bilasan!") : stars >= 2 ? t("Yaxshi natija! Yana bir bor urinib ko‘r.") : t("Darslikni qayta o‘qib, yana urinib ko‘r!")}</p>
           </div>
         ) : (

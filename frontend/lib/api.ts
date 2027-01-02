@@ -224,14 +224,14 @@ export type TelegramStatus = { configured: boolean; linked: boolean; name: strin
 export type ParentSettings = { dailyGoalMin: number | null; dailyLimitMin: number | null; allowedFrom: number | null; allowedTo: number | null; hiddenSubjects: Subject[]; focusSubject: Subject | null };
 export type ParentGoal = { id: string; reward: string; targetTests: number; minAccuracy: number; progress: number; done: boolean; endsAt: string; expired: boolean };
 export type ParentMessage = { id: string; text: string; sticker: string | null; createdAt: string; seenAt?: string | null };
-export type WeekStats = { tests: number; minutes: number; accuracy: number | null };
+export type WeekStats = { tests: number; lessons: number; minutes: number; accuracy: number | null };
 export type ParentInsights = {
   weekly: { current: WeekStats; previous: WeekStats; bestSubject: { subject: Subject; accuracy: number } | null; hardestSubject: { subject: Subject; accuracy: number } | null; daily: { day: string; minutes: number; tests: number }[] };
   weak: { subject: Subject; grade: number; testId: string; testTitle: string; accuracy: number; attempts: number; mistakes: number; suggestion: string; lastAt: string }[];
   visits: { day: string; device: "phone" | "tablet" | "desktop"; firstAt: string; lastAt: string; hits: number }[];
   goals: ParentGoal[];
   messages: ParentMessage[];
-  compare: { id: string; name: string; grade: number | null; level: number; streak: number; tests: number; minutes: number; accuracy: number | null }[];
+  compare: { id: string; name: string; grade: number | null; level: number; streak: number; tests: number; lessons: number; minutes: number; accuracy: number | null }[];
   settings: ParentSettings;
   stickers: string[];
 };
@@ -267,4 +267,15 @@ export type BookGame = {
   op?: string | null;
   options: (Bi & { emoji?: string })[];
 };
-export type BookAnswer = { correct: boolean; correctIndex: number; explanation: Bi };
+/** Mashq yakuni — oxirgi javob bilan birga keladi. `focused`: qidirilgan so‘z bo‘yicha qisman mashq (dars tugatilgan hisoblanmaydi). */
+export type BookResult = { correct: number; total: number; stars: number; points: number; focused: boolean; newAchievements: NewAchievement[] };
+export type BookAnswer = { correct: boolean; correctIndex: number; explanation: Bi; result: BookResult | null };
+type BookLessonRef = { topic: Bi; book: Bi | null; part: Bi | null; subject: Subject; grade: number; correct: number; total: number; accuracy: number };
+export type ParentBookReport = {
+  lessons: number;
+  points: number;
+  accuracy: number | null;
+  bySubject: { subject: Subject; grade: number; done: number; total: number; accuracy: number; minutes: number }[];
+  weak: (BookLessonRef & { topicId: string })[];
+  history: (BookLessonRef & { id: string; date: string; points: number; minutes: number })[];
+};

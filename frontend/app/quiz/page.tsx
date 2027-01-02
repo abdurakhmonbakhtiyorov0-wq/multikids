@@ -402,8 +402,8 @@ export default function QuizPage() {
     <>
       <AppHeader locked={locked} />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-5 px-4 py-5 lg:grid-cols-[1fr_400px]">
-        <div className="lg:order-2">{mascotPanel}</div>
-        <div className="space-y-4 lg:order-1">
+        <div className="min-w-0 lg:order-2">{mascotPanel}</div>
+        <div className="min-w-0 space-y-4 lg:order-1">
           {error && (
             <Alert>
               {error}{" "}

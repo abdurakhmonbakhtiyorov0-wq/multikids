@@ -122,3 +122,46 @@ export function playSound(kind: SoundKind, enabled: boolean) {
       break;
   }
 }
+
+/** Shaxmat taxtasi ovozi: yog‘och donaning "tiq" etgan qisqa zarbasi. */
+function knock(start: number, freq: number, gain: number) {
+  const a = ctxAudio();
+  if (!a) return;
+  const t0 = a.currentTime + start;
+  const len = Math.floor(a.sampleRate * 0.07);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.14));
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = freq;
+  f.Q.value = 1.4;
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(t0);
+}
+
+export type ChessSound = "move" | "capture" | "castle" | "check" | "start" | "low";
+export function playChess(kind: ChessSound, enabled: boolean) {
+  if (!enabled) return;
+  if (kind === "move") knock(0, 950, 0.9);
+  else if (kind === "capture") {
+    knock(0, 1500, 1.1);
+    knock(0.045, 700, 0.9);
+  } else if (kind === "castle") {
+    knock(0, 950, 0.9);
+    knock(0.11, 850, 0.9);
+  } else if (kind === "check") {
+    knock(0, 1100, 1);
+    tone(740, 0.03, 0.14, "triangle", 0.1);
+  } else if (kind === "start") {
+    tone(523, 0, 0.12);
+    tone(784, 0.11, 0.2);
+  } else {
+    tone(880, 0, 0.07, "square", 0.04);
+    tone(880, 0.14, 0.07, "square", 0.04);
+  }
+}

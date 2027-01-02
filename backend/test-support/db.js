@@ -61,11 +61,17 @@ export async function startTestDb() {
   process.env.RATE_LIMIT_MAX = "10000";
   process.env.MAIL_TRANSPORT = "json"; // xatlar yuborilmaydi, sinovda xotirada saqlanadi
   process.env.TELEGRAM_TRANSPORT = "memory"; // Telegram xabarlari yuborilmaydi (.env da token bo‘lsa ham)
+  // Himoya: test fayli src/db.js ni (to‘g‘ridan yoki boshqa modul orqali) statik import qilsa, pool DATABASE_URL o‘rnatilmasdan
+  // yaratilib, ishlab chiqish bazasiga ulanib qoladi. Bunday holda hech narsa yozmasdan to‘xtaymiz.
+  const { pool } = await import("../src/db.js");
+  if (pool.options.connectionString !== process.env.DATABASE_URL) {
+    await stop();
+    throw new Error("Test bazasi o‘rniga boshqa bazaga ulanish bor: src/ modullarini boot() dan keyin await import() bilan yuklang");
+  }
   const { migrate } = await import("../scripts/migrate.js");
   const { seed } = await import("../scripts/seed.js");
   await migrate(() => {});
   await seed(() => {});
-  const { pool } = await import("../src/db.js");
   return {
     pool,
     async stop() {

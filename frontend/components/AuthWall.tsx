@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 /** Ro‘yxatdan o‘tgach nimalar ochilishi — mehmonga qisqacha. */
 const PERKS = [
   "Testlar va darsliklar bo‘yicha mashqlar — har bir to‘g‘ri javob uchun ball",
-  "Boshqa bolalar bilan duel va sinf reytingi",
+  "Boshqa bolalar bilan duel, shaxmat va sinf reytingi",
   "Qahramon, mukofotlar va kunlik seriya",
   "Ota-ona kabineti: natijalar, vaqt chegarasi, Telegram hisobot",
 ];

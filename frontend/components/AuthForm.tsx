@@ -250,7 +250,7 @@ const INTRO_POINTS: { icon: LucideIcon; text: string }[] = [
     icon: BookOpen,
     text: "Maktab darsliklari va 5 bosqichli testlar — 6 ta fan",
   },
-  { icon: Swords, text: "Boshqa bolalar bilan duel va sinf reytingi" },
+  { icon: Swords, text: "Boshqa bolalar bilan duel, shaxmat va sinf reytingi" },
   {
     icon: ChartColumn,
     text: "Har bir to‘g‘ri javob uchun ball, qahramonga mukofot",

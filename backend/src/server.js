@@ -16,8 +16,11 @@ import { listShop, buyItem, equipItem, getDaily, answerDaily, getWeekly, claimWe
 import { isDesign } from "./design.js";
 import { GRADES, SUBJECTS, subjectsForGrade, isOffered, READY_MIN_QUESTIONS } from "./curriculum.js";
 import { getHint, hintsEnabled } from "./hints.js";
-import { listBooks, searchTopics, startBookQuiz, checkBookAnswer } from "./books/index.js";
+import { listBooks, searchTopics, startBookQuiz } from "./books/index.js";
+import { startBookSession, answerBook, bookProgress } from "./bookService.js";
 import { findDuel, createRoom, joinRoom, getDuel, answerDuel, reactDuel, leaveDuel, duelLobby } from "./duel.js";
+import * as chess from "./chess.js";
+import * as learn from "./chessLearn.js";
 import {
   STICKERS, recordVisit, assertCanStudy, settingsOf, updateSettings, weeklyReport, weakAreas, visits, compareChildren,
   listGoals, createGoal, deleteGoal, sendMessage, listMessages, markMessageSeen, childExtras, emailWeeklyReport, personOf,
@@ -415,17 +418,86 @@ app.post("/api/duel/:id/answer", auth, async (req, res) => {
 });
 app.post("/api/duel/:id/react", auth, async (req, res) => res.json(await reactDuel(req.child, req.params.id, String(req.body?.emoji ?? ""))));
 app.post("/api/duel/:id/leave", auth, async (req, res) => res.json(await leaveDuel(req.child, req.params.id)));
-app.get("/api/books/topics/:topic/quiz", auth, async (req, res) => {
+// --- Shaxmat: navbatdagi raqib, do‘st yoki robot bilan ---
+const chessTime = z.object({ timeSec: z.number().int(), bot: z.boolean().optional() });
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+/** O‘yin shu so‘rov bilan tugagan bo‘lsa — ota-onaga xabarnoma (maqsad, limit) yuborilishi mumkin. */
+const sendChess = (req, res, game) => {
+  if (game.status === "finished") afterStudy(req.child).catch((e) => console.error("Telegram xabarnomasi yuborilmadi:", e.message));
+  res.json(game);
+};
+const chessHome = async (child) => ({ ...(await chess.chessLobby(child)), ...(await learn.learnSummary(child)) });
+app.get("/api/chess", auth, async (req, res) => res.json(await chessHome(req.child)));
+app.put("/api/chess/level", auth, requireConsent, async (req, res) => {
+  await chess.setLevel(req.child, Number(req.body?.level));
+  res.json(await chessHome(req.child));
+});
+// Jonli o‘yinlar, kunlik masala va darslar ("/:id" dan oldin turishi shart)
+app.get("/api/chess/live", auth, async (req, res) => res.json(await chess.liveGames(req.child)));
+app.get("/api/chess/live/:id", auth, async (req, res) => res.json(await chess.watchGame(req.params.id)));
+app.get("/api/chess/puzzle", auth, requireConsent, async (req, res) => res.json(await learn.getPuzzle(req.child)));
+app.post("/api/chess/puzzle/move", auth, requireConsent, rateLimit("chess-puzzle", 120, 600), async (req, res) => {
+  const parsed = z.object({ move: z.string().regex(UCI), step: z.number().int().min(0) }).safeParse(req.body);
+  if (!parsed.success) throw bad("Bunday yurib bo‘lmaydi");
+  await assertCanStudy(req.child);
+  res.json(await learn.playPuzzle(req.child, parsed.data));
+});
+app.post("/api/chess/puzzle/hint", auth, requireConsent, async (req, res) => res.json(await learn.hintPuzzle(req.child, { full: req.body?.full === true })));
+app.post("/api/chess/puzzle/reveal", auth, requireConsent, async (req, res) => res.json(await learn.revealPuzzle(req.child)));
+app.get("/api/chess/lessons", auth, async (req, res) => res.json(await learn.lessonProgress(req.child)));
+app.post("/api/chess/lessons/:lesson", auth, requireConsent, rateLimit("chess-lesson", 60, 600), async (req, res) => {
+  const stars = Number(req.body?.stars);
+  if (![1, 2, 3].includes(stars)) throw bad("Noto‘g‘ri so‘rov");
+  await assertCanStudy(req.child);
+  res.json(await learn.finishLesson(req.child, req.params.lesson, stars));
+});
+app.post("/api/chess/find", auth, requireConsent, rateLimit("chess-find", 90, 600), async (req, res) => {
+  const parsed = chessTime.safeParse(req.body);
+  if (!parsed.success) throw bad("O‘yin vaqti noto‘g‘ri");
+  await assertCanStudy(req.child);
+  res.json(await chess.findGame(req.child, parsed.data));
+});
+app.post("/api/chess/room", auth, requireConsent, rateLimit("chess-room", 30, 600), async (req, res) => {
+  const parsed = chessTime.safeParse(req.body);
+  if (!parsed.success) throw bad("O‘yin vaqti noto‘g‘ri");
+  await assertCanStudy(req.child);
+  res.json(await chess.createRoom(req.child, parsed.data));
+});
+app.post("/api/chess/join", auth, requireConsent, rateLimit("chess-join", 30, 600), async (req, res) => {
+  await assertCanStudy(req.child);
+  res.json(await chess.joinRoom(req.child, String(req.body?.code ?? "").trim()));
+});
+app.get("/api/chess/:id", auth, async (req, res) => res.json(await chess.getGame(req.child, req.params.id)));
+app.post("/api/chess/:id/move", auth, async (req, res) => {
+  const parsed = z.object({ move: z.string().regex(UCI), ply: z.number().int().min(0), bot: z.boolean().optional() }).safeParse(req.body);
+  if (!parsed.success) throw bad("Bunday yurib bo‘lmaydi");
+  sendChess(req, res, await chess.playMove(req.child, req.params.id, parsed.data));
+});
+app.post("/api/chess/:id/resign", auth, async (req, res) => sendChess(req, res, await chess.resignGame(req.child, req.params.id)));
+app.post("/api/chess/:id/draw", auth, async (req, res) => {
+  const parsed = z.object({ action: z.enum(["offer", "accept", "decline"]), botAccepts: z.boolean().optional() }).safeParse(req.body);
+  if (!parsed.success) throw bad("Noto‘g‘ri so‘rov");
+  sendChess(req, res, await chess.drawGame(req.child, req.params.id, parsed.data));
+});
+app.post("/api/chess/:id/assist", auth, async (req, res) => {
+  const parsed = z.object({ action: z.enum(["hint", "undo"]) }).safeParse(req.body);
+  if (!parsed.success) throw bad("Noto‘g‘ri so‘rov");
+  res.json(await chess.assistGame(req.child, req.params.id, parsed.data.action));
+});
+app.get("/api/books/topics/:topic/quiz", auth, requireConsent, async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.slice(0, 60) : "";
   const quiz = startBookQuiz(req.params.topic, { q, grade: req.child.grade });
   await assertCanStudy(req.child, quiz.book?.subject);
-  res.json(quiz);
+  res.json(await startBookSession(req.child, quiz));
 });
+app.get("/api/books/progress", auth, async (req, res) => res.json({ done: await bookProgress(req.child) }));
 const bookAnswerSchema = z.object({ quizId: z.string().uuid(), questionId: z.string().max(80), answer: z.number().int() });
 app.post("/api/books/answer", auth, async (req, res) => {
   const parsed = bookAnswerSchema.safeParse(req.body);
   if (!parsed.success) throw bad("Noto‘g‘ri javob");
-  res.json(checkBookAnswer(parsed.data));
+  const out = await answerBook(req.child, parsed.data);
+  if (out.result) afterStudy(req.child).catch((e) => console.error("Telegram xabarnomasi yuborilmadi:", e.message));
+  res.json(out);
 });
 // --- Do‘kon, kun savoli, haftalik topshiriqlar, albom ---
 app.get("/api/shop", auth, async (req, res) => res.json(await listShop(req.child)));

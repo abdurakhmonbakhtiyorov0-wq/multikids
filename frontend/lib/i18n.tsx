@@ -58,6 +58,13 @@ function matchPattern(text: string): string | null {
 
 const DATE_LOCALE: Record<Locale, string> = { uz: "uz-UZ", "uz-cyrl": "uz-Cyrl-UZ", ru: "ru-RU" };
 export const dateLocale = (l: Locale) => DATE_LOCALE[l];
+// Brauzerlarda o‘zbekcha oy nomlari ko‘pincha yo‘q («M01 2» chiqadi) — o‘zimiz yozamiz
+const UZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+/** «2-yanvar» / «2 января». */
+export function dayMonth(day: string, l: Locale) {
+  const d = new Date(`${day}T12:00:00`);
+  return l === "ru" ? d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }) : translate(l, `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}`);
+}
 
 /**
  * Savol/izoh matnlari (kontent). Kirill rejimida o‘zbek tilidagi fanlar o‘giriladi; ingliz va rus tili savollari

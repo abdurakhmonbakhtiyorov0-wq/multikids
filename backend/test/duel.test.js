@@ -1,11 +1,12 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { boot } from "../test-support/api.js";
-import { botState, decide, eloDelta, scoreStep, DUEL_SECONDS } from "../src/duel.js";
 
 let t;
+let botState, decide, eloDelta, scoreStep, DUEL_SECONDS;
 before(async () => {
   t = await boot();
+  ({ botState, decide, eloDelta, scoreStep, DUEL_SECONDS } = await import("../src/duel.js")); // bazaga bog‘liq modul: faqat boot() dan keyin
 });
 after(async () => {
   await t?.stop();
@@ -115,7 +116,7 @@ test("duel: ikki begona o‘quvchi navbatda juftlanadi, javob beradi, g‘olib b
   assert.equal(la.stats.streak, 1);
   assert.equal(la.history[0].result, "win");
   assert.equal(la.history[0].opponentScore, 10);
-  assert.ok(la.leaderboard.length > 0 && la.leaderboard.every((r) => r.rating >= 1000));
+  assert.ok(la.leaderboard[0].rating > 1000 && la.leaderboard.every((r, i, all) => !i || all[i - 1].rating >= r.rating));
   const me = (await t.call("GET", "/api/me", { token: a.token })).body.user;
   assert.equal(me.child.balance, 30);
 });

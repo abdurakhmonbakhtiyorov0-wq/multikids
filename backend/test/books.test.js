@@ -74,21 +74,19 @@ test("darsliklar API: ro‘yxat, dars bo‘yicha mashq (javobsiz, ikki tilda), s
   assert.deepEqual(yesno.options.map((o) => o.uz), ["Ha", "Yo‘q"], "Ha / Yo‘q joyida qoladi");
 
   const q = quiz.questions[0];
-  const results = [];
-  for (let answer = 0; answer < q.options.length; answer++) {
-    const r = await t.call("POST", "/api/books/answer", { token, body: { quizId: quiz.quizId, questionId: q.id, answer } });
-    assert.equal(r.status, 200);
-    assert.ok(r.body.explanation.uz && r.body.explanation.ru);
-    results.push(r.body.correct);
-  }
-  assert.equal(results.filter(Boolean).length, 1, "faqat bitta variant to‘g‘ri");
+  assert.equal((await t.call("POST", "/api/books/answer", { token, body: { quizId: quiz.quizId, questionId: q.id, answer: 9 } })).status, 400);
+  const first = await t.call("POST", "/api/books/answer", { token, body: { quizId: quiz.quizId, questionId: q.id, answer: 0 } });
+  assert.equal(first.status, 200);
+  assert.ok(first.body.explanation.uz && first.body.explanation.ru);
+  assert.equal(first.body.correct, first.body.correctIndex === 0);
+  const again = await t.call("POST", "/api/books/answer", { token, body: { quizId: quiz.quizId, questionId: q.id, answer: 1 } });
+  assert.deepEqual(again.body, first.body, "birinchi javob hisoblanadi, ikkinchisi uni o‘zgartirmaydi");
 
   const review = (await t.call("GET", "/api/books/topics/oqish-1-1.qish-takror/quiz", { token })).body;
   assert.equal(review.questions.length, 10, "takrorlash darsi bo‘lim savollaridan 10 tasini oladi");
   assert.ok(review.questions.every((x) => x.id.startsWith("oqish-1-1.")));
 
   assert.equal((await t.call("GET", "/api/books/topics/oqish-1-1.yoq/quiz", { token })).status, 404);
-  assert.equal((await t.call("POST", "/api/books/answer", { token, body: { quizId: quiz.quizId, questionId: q.id, answer: 9 } })).status, 400);
 });
 
 test("darsliklar qidiruvi: fan bo‘yicha, so‘z boshidan, ruscha ham; mashq qidirilgan so‘zga qaratiladi", async () => {

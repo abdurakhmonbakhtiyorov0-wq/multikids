@@ -3,6 +3,11 @@
 /* Planshet va undan katta ekran. Yonboshlatilgan telefon ham keng, lekin past — balandlik sharti uni ajratadi. */
 @custom-variant tablet (@media (min-width: 48rem) and (min-height: 30rem));
 
+/* Shaxmat ekrani: doska chapda, panel o‘ngda — ekran kvadratdan keng bo‘lsa. */
+@custom-variant wide (@media (min-width: 40rem) and (min-aspect-ratio: 1/1));
+/* Yonboshlatilgan telefon: balandlik juda kam. */
+@custom-variant short (@media (max-height: 30rem));
+
 @theme inline {
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   --color-brand-50: #eff6ff;
@@ -52,6 +57,9 @@ body::before {
 @media (min-width: 64rem) {
   body:has(.app-sidebar:not([style*="display: none"]):not([style*="display: none"] *)) {
     padding-left: 18rem;
+  }
+  /* Silliq surilish faqat tugma bosilganda — sahifa ochilganda kontent panel ostidan chiqib kelmasin */
+  html[data-sidebar-moving] body {
     transition: padding-left 0.3s;
   }
   html[data-sidebar="collapsed"] body:has(.app-sidebar:not([style*="display: none"]):not([style*="display: none"] *)) {

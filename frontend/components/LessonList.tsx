@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Ban,
@@ -104,41 +104,47 @@ import {
   Grape,
   type LucideIcon,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import type { Subject } from "@/lib/data";
 import { useT } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ */
-/* Darslar bo‘yicha natija (qurilmada, har bir bola uchun alohida).     */
+/* Darslar bo‘yicha natija: hisobda saqlanadi, har qurilmada ko‘rinadi.  */
 /* ------------------------------------------------------------------ */
 
-const PROGRESS_KEY = (userId: string) => `multikids-books-done:${userId}`;
-
-function readProgress(userId: string): Record<string, number> {
+/** Oldin natija faqat qurilmada turardi — o‘sha belgilar yo‘qolmasligi uchun o‘qiladi (yangisi yozilmaydi). */
+function readLegacy(userId: string): Record<string, number> {
   try {
-    const v = JSON.parse(localStorage.getItem(PROGRESS_KEY(userId)) ?? "{}");
+    const v = JSON.parse(localStorage.getItem(`multikids-books-done:${userId}`) ?? "{}");
     return v && typeof v === "object" ? v : {};
   } catch {
     return {};
   }
 }
 
-/** Tugatilgan darslar: `{ topicId: yulduzlar }`. Eng yaxshi natija saqlanadi. */
-export function useLessonProgress(userId: string) {
-  const [done, setDone] = useState<Record<string, number>>(() => (typeof window === "undefined" ? {} : readProgress(userId)));
-  const mark = useCallback(
-    (topicId: string, stars: number) => {
-      const all = readProgress(userId);
-      all[topicId] = Math.max(all[topicId] ?? 0, stars);
-      try {
-        localStorage.setItem(PROGRESS_KEY(userId), JSON.stringify(all));
-      } catch {
-        /* xotira to‘lgan yoki yopiq — natija faqat shu sahifada qoladi */
-      }
-      setDone(all);
-    },
-    [userId],
-  );
-  return { done, mark };
+const best = (a: Record<string, number>, b: Record<string, number>) => {
+  const out = { ...a };
+  for (const [id, stars] of Object.entries(b)) out[id] = Math.max(out[id] ?? 0, stars);
+  return out;
+};
+
+/** Tugatilgan darslar: `{ topicId: yulduzlar }`, eng yaxshi natija. Mehmonda (userId yo‘q) — bo‘sh. */
+export function useLessonProgress(userId: string | null, childId: string | null) {
+  const key = userId ? `${userId}|${childId}` : null;
+  const [state, setState] = useState<{ key: string | null; done: Record<string, number> }>({ key: null, done: {} });
+  useEffect(() => {
+    if (!key || !userId) return;
+    let alive = true;
+    const put = (done: Record<string, number>) => alive && setState((s) => ({ key, done: best(s.key === key ? s.done : readLegacy(userId), done) }));
+    api<{ done: Record<string, number> }>("/api/books/progress")
+      .then((r) => put(r.done))
+      .catch(() => put({}));
+    return () => {
+      alive = false;
+    };
+  }, [key, userId]);
+  const mark = useCallback((topicId: string, stars: number) => setState((s) => ({ key, done: best(s.key === key ? s.done : {}, { [topicId]: stars }) })), [key]);
+  return { done: state.key === key ? state.done : {}, mark };
 }
 
 /* ------------------------------------------------------------------ */

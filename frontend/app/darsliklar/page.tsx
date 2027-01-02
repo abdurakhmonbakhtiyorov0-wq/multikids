@@ -6,7 +6,7 @@ import { ArrowLeft, BookOpen, Lock, Search, X } from "lucide-react";
 import { AppHeader, Alert, Card, Ico, PageLoader } from "@/components/ui";
 import { KidQuiz } from "@/components/KidQuiz";
 import { ChapterAccordion, LessonCard, ReviewBanner, lessonVisual, reviewTitle, shortTitle, useLessonProgress } from "@/components/LessonList";
-import { api, ApiError, type Bi, type Book, type BookQuiz, type BookTopic, type User } from "@/lib/api";
+import { api, ApiError, type Bi, type Book, type BookQuiz, type BookResult, type BookTopic, type User } from "@/lib/api";
 import { REST_CODES, RestScreen } from "@/components/ChildExtras";
 import { useAuth, useRequireUser } from "@/lib/auth";
 import { SignupPrompt } from "@/components/AuthWall";
@@ -26,7 +26,7 @@ function useBookText() {
 export default function TextbooksPage() {
   const t = useT();
   const user = useRequireUser();
-  const { loading } = useAuth();
+  const { loading, refresh } = useAuth();
   // Mehmon darsliklar va mavzularni ko‘radi (sinfni o‘zi tanlaydi); mashq boshlash uchun ro‘yxatdan o‘tish taklif qilinadi.
   const guest = !loading && !user;
   // Mehmon sahifasi faqat auth tekshirilgach (brauzerda) chiziladi, shuning uchun localStorage'ni darhol o‘qish xavfsiz.
@@ -46,6 +46,7 @@ export default function TextbooksPage() {
   // Faqat o‘quvchining sinfiga mos darsliklar; sinf almashsa — qayta yuklanadi.
   const grade = user ? user.profile.grade : guest ? guestGrade : null;
   const childId = user?.child?.id ?? null;
+  const { done, mark } = useLessonProgress(user?.id ?? null, childId);
   const ready = !!user || guest;
   const scope = `${grade}|${childId}`;
   const [seenScope, setSeenScope] = useState(scope);
@@ -105,6 +106,10 @@ export default function TextbooksPage() {
           onRestart={() => start(quiz.topic.id, quiz.focus ?? "")}
           onBack={() => setQuiz(null)}
           onStart={(id) => start(id)}
+          onResult={(r) => {
+            if (!r.focused) mark(quiz.topic.id, r.stars);
+            void refresh(); // sarlavhadagi ball va daraja yangilanadi
+          }}
         />
       </>
     );
@@ -126,7 +131,7 @@ export default function TextbooksPage() {
         {!books && !error && <PageLoader />}
         {books && books.length === 0 && <GradeLocked grade={grade} />}
         {books && books.length > 0 && !subject && <SubjectModules books={books} grade={grade} hidden={user?.child?.hiddenSubjects ?? []} onPick={setSubject} />}
-        {books && subject && <TopicSearch userId={user?.id ?? "guest"} grade={grade} subject={subject} books={books.filter((b) => b.subject === subject)} busy={busy} onBack={() => setSubject(null)} onStart={start} />}
+        {books && subject && <TopicSearch done={done} grade={grade} subject={subject} books={books.filter((b) => b.subject === subject)} busy={busy} onBack={() => setSubject(null)} onStart={start} />}
       </main>
       <SignupPrompt open={signup} onClose={() => setSignup(false)} reason="Darslik bo‘yicha mashqlarni yechish, ball va yulduzlar to‘plash uchun hisob kerak. Bu bepul." />
     </>
@@ -226,7 +231,7 @@ function SubjectModules({ books, grade, hidden, onPick }: { books: Book[]; grade
 }
 
 /** 2-qadam: fan moduli ichida mavzuni qidirish. Har bir dars — alohida mavzu; nomi va savollar matni (o‘zbekcha va ruscha) bo‘yicha izlanadi. */
-function TopicSearch({ userId, grade, subject, books, busy, onBack, onStart }: { userId: string; grade: number | null; subject: Subject; books: Book[]; busy: boolean; onBack: () => void; onStart: (topicId: string, q?: string) => void }) {
+function TopicSearch({ done, grade, subject, books, busy, onBack, onStart }: { done: Record<string, number>; grade: number | null; subject: Subject; books: Book[]; busy: boolean; onBack: () => void; onStart: (topicId: string, q?: string) => void }) {
   const t = useT();
   const bt = useBookText();
   const meta = SUBJECTS.find((s) => s.id === subject)!;
@@ -235,7 +240,6 @@ function TopicSearch({ userId, grade, subject, books, busy, onBack, onStart }: {
   const [topics, setTopics] = useState<BookTopic[] | null>(null);
   const [searched, setSearched] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { done } = useLessonProgress(userId);
   const [browseOpen, setBrowseOpen] = useState<Set<string> | null>(null);
   const [searchClosed, setSearchClosed] = useState<Set<string>>(new Set());
   const [browseTopics, setBrowseTopics] = useState<BookTopic[]>([]);
@@ -435,11 +439,10 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 /** 3-qadam: 1-sinf uchun mini-o‘yin ekrani (qahramon markazda, katta rangli javoblar). */
-function BookGames({ user, quiz, busy, onRestart, onBack, onStart }: { user: User; quiz: BookQuiz; busy: boolean; onRestart: () => void; onBack: () => void; onStart: (topicId: string) => void }) {
+function BookGames({ user, quiz, busy, onRestart, onBack, onStart, onResult }: { user: User; quiz: BookQuiz; busy: boolean; onRestart: () => void; onBack: () => void; onStart: (topicId: string) => void; onResult: (r: BookResult) => void }) {
   const t = useT();
   const bt = useBookText();
   const tx = useCallback((v: Bi | null | undefined) => bt(quiz.book.id, v), [bt, quiz.book.id]);
-  const { mark } = useLessonProgress(user.id);
   const topicId = quiz.topic.id;
   // Darslikdagi keyingi dars (takrorlash ham kiradi) — natija ekranidagi «Keyingisi» tugmasi uchun.
   const [nextId, setNextId] = useState<string | null>(null);
@@ -455,7 +458,6 @@ function BookGames({ user, quiz, busy, onRestart, onBack, onStart }: { user: Use
       alive = false;
     };
   }, [quiz.book.id, topicId]);
-  const onFinish = useCallback((_score: number, _total: number, stars: number) => mark(topicId, stars), [mark, topicId]);
   const lesson = quiz.topic.lesson != null && !quiz.topic.review ? `${t("{n}-dars", { n: quiz.topic.lesson })} · ` : "";
-  return <KidQuiz key={quiz.quizId} user={user} quizId={quiz.quizId} title={`${lesson}${tx(quiz.topic.title)}`} games={quiz.questions} tx={tx} busy={busy} onRestart={onRestart} onBack={onBack} onNext={nextId ? () => onStart(nextId) : undefined} onFinish={onFinish} />;
+  return <KidQuiz key={quiz.quizId} user={user} quizId={quiz.quizId} title={`${lesson}${tx(quiz.topic.title)}`} games={quiz.questions} tx={tx} busy={busy} onRestart={onRestart} onBack={onBack} onNext={nextId ? () => onStart(nextId) : undefined} onResult={onResult} />;
 }

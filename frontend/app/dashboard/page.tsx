@@ -4,7 +4,7 @@ import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CircleCheckBig, Flame, Hand, Lock, Medal, NotebookPen, Paintbrush, Play, Rocket, Star, Swords, Target, Zap, type LucideIcon } from "lucide-react";
+import { ChessKnight, CircleCheckBig, Flame, Hand, Lock, Medal, NotebookPen, Paintbrush, Play, Rocket, Star, Swords, Target, Zap, type LucideIcon } from "lucide-react";
 import { AppHeader, Alert, Card, Ico, btnClass } from "@/components/ui";
 import { MascotView } from "@/components/MascotView";
 import { SubjectBadge } from "@/components/SubjectBadge";
@@ -46,7 +46,7 @@ export default function Dashboard() {
     <>
       <AppHeader />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1fr_420px]">
-        <div className="order-2 space-y-5 lg:order-1">
+        <div className="order-2 min-w-0 space-y-5 lg:order-1">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <h1 className="text-3xl font-black text-blue-950 sm:text-4xl">
               {t("Salom, {name}!", { name: user.name })} <Ico icon={Hand} className="text-amber-500" />
@@ -145,6 +145,17 @@ export default function Dashboard() {
             <span className="hidden rounded-xl bg-rose-600 px-4 py-2 font-extrabold text-white sm:block">{t("O‘ynash")}</span>
           </Link>
 
+          <Link href="/shaxmat" className="flex items-center gap-4 rounded-3xl bg-white p-4 ring-2 ring-amber-200 transition hover:ring-amber-400">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-800">
+              <ChessKnight aria-hidden className="size-7" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-black text-blue-950">{t("Shaxmat: o‘yna, o‘rgan, yut!")}</span>
+              <span className="block text-sm font-semibold text-slate-600">{t("Onlayn raqib yoki robot, kun masalasi va noldan darslar")}</span>
+            </span>
+            <span className="hidden rounded-xl bg-amber-700 px-4 py-2 font-extrabold text-white sm:block">{t("O‘ynash")}</span>
+          </Link>
+
           <div className="grid grid-cols-3 gap-3">
             {statCards.map((s, i) => (
               <div key={s.label} className={`rounded-3xl p-4 text-center shadow-[0_6px_0_var(--color-blue-100)] ring-2 ring-blue-100 ${i === 1 ? "bg-blue-50" : "bg-white"}`}>
@@ -202,7 +213,7 @@ export default function Dashboard() {
           </Card>
         </div>
 
-        <aside className="order-1 lg:order-2">
+        <aside className="order-1 min-w-0 lg:order-2">
           <div className="sticky top-24 rounded-4xl lg:top-6 bg-blue-50/90 p-4 shadow-[0_8px_0_var(--color-blue-100)] ring-2 ring-blue-100">
             <p className="sr-only">{t("Mening qahramonim")}</p>
             <MascotView id={mascot} mood={worn.length ? "wearing_rewards" : "idle"} equipped={worn} reaction={{ kind: "none", nonce: 0 }} className="h-72 sm:h-96" />

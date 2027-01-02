@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { Mascot, type MascotProps } from "./Mascot";
 import { CHARACTER_BY_ID, isVehicle } from "@/lib/data";
+import { isQuiet } from "@/lib/quiet";
 
 /**
  * Yengil "dog‘" soya: radial gradientli tekislik. Haqiqiy soya xaritasi va ContactShadows har kadrda sahnani
@@ -33,7 +34,19 @@ function BlobShadow({ vehicle }: { vehicle: boolean }) {
   );
 }
 
-export default function MascotScene(props: MascotProps & { compact?: boolean; paused?: boolean }) {
+/** Kadrlar sonini cheklaydi: shaxmat kabi sahifalarda qahramon protsessorni band qilmaydi. */
+function Ticker({ fps }: { fps: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!isQuiet() && !document.hidden) invalidate();
+    }, 1000 / fps);
+    return () => clearInterval(id);
+  }, [fps, invalidate]);
+  return null;
+}
+
+export default function MascotScene(props: MascotProps & { compact?: boolean; paused?: boolean; fps?: number }) {
   // Mashinalar past va keng — kamera biroz pastroqqa va uzoqroqqa qaraydi.
   const c = CHARACTER_BY_ID[props.id];
   const vehicle = isVehicle(c);
@@ -42,12 +55,13 @@ export default function MascotScene(props: MascotProps & { compact?: boolean; pa
   return (
     <Canvas
       key={vehicle ? "vehicle" : "figure"} // kamera faqat yaratilganda yo'naltiriladi — turi almashsa qayta yaratamiz
-      frameloop={props.paused ? "never" : "always"}
-      dpr={[1, 1.5]}
+      frameloop={props.paused ? "never" : props.fps ? "demand" : "always"}
+      dpr={props.fps ? [1, 1.25] : [1, 1.5]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ position: [0, vehicle ? 1.6 : 1.35, (props.compact ? 5.6 : 5.0) + (vehicle ? 0.4 : 0)], fov: 34 }}
       onCreated={({ camera }) => camera.lookAt(0, vehicle ? 0.65 : 1.05, 0)}
     >
+      {!!props.fps && !props.paused && <Ticker fps={props.fps} />}
       <hemisphereLight args={["#ffffff", "#cdebd6", studio ? 0.7 : 1.15]} />
       <directionalLight position={[3, 5, 4]} intensity={studio ? 1.3 : 1.6} />
       <directionalLight position={[-4, 2, -2]} intensity={0.5} color="#a8dcbb" />

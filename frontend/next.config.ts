@@ -50,6 +50,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
       },
       {
+        // Shaxmat dvigateli va doska rasmlari (fayl nomida versiyasi bor, o‘zgarmaydi)
+        source: "/:dir(engine|chess)/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=2592000" }],
+      },
+      {
         // Asosiy xavfsizlik sarlavhalari: sayt boshqa saytga ramka ichida qo‘yilmaydi, MIME aldovi va ortiqcha ruxsatlar yo‘q.
         source: "/:path*",
         headers: [

@@ -6,6 +6,7 @@ import { loc, findUserByEmail } from "./store.js";
 import { mailerConfigured, sendMail } from "./mailer.js";
 import { pointsPerCorrect } from "./quizEngine.js";
 import { TEST_BY_ID } from "./tests.js";
+import { bookReport } from "./bookService.js";
 
 // Ota-ona kabineti: rozilik, PIN, statistika, o‘chirish va parolni tiklash.
 
@@ -52,7 +53,7 @@ export async function overview(userId, childId, locale = "uz") {
   // Bitta o‘quvchining barcha sinf profillari: hisobot sinflar bo‘yicha alohida qatorlarda, lekin hammasi birga.
   const ids = (await pool.query("SELECT id FROM children WHERE person_id = $1 AND parent_id = $2", [child.person_id, userId])).rows.map((r) => r.id);
 
-  const [history, trend, bySubject, missed, activity, totals, ach] = await Promise.all([
+  const [history, trend, bySubject, missed, activity, totals, ach, books] = await Promise.all([
     pool.query(
       `SELECT id, mode, test_id, subject, grade, total, correct, accuracy, points_awarded, mark, duration_sec, created_at
          FROM results WHERE child_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 20`,
@@ -75,7 +76,7 @@ export async function overview(userId, childId, locale = "uz") {
       [ids],
     ),
     pool.query(
-      `SELECT day, sum(quizzes)::int AS quizzes, sum(correct)::int AS correct, sum(duration_sec)::int AS duration_sec
+      `SELECT day, sum(quizzes)::int AS quizzes, sum(lessons)::int AS lessons, sum(correct)::int AS correct, sum(duration_sec)::int AS duration_sec
          FROM daily_activity WHERE child_id = ANY($1::uuid[]) GROUP BY day ORDER BY day DESC LIMIT 30`,
       [ids],
     ),
@@ -89,6 +90,7 @@ export async function overview(userId, childId, locale = "uz") {
         WHERE ca.child_id = ANY($1::uuid[]) GROUP BY a.id, a.title ORDER BY min(ca.unlocked_at) DESC`,
       [ids],
     ),
+    bookReport(ids),
   ]);
 
   const t = totals.rows[0];
@@ -108,10 +110,11 @@ export async function overview(userId, childId, locale = "uz") {
     },
     totals: {
       tests: t.tests,
-      minutes: Math.round(t.seconds / 60),
+      minutes: Math.round((t.seconds + books.seconds) / 60),
       accuracy: t.answered ? Math.round((t.correct / t.answered) * 100) : null,
-      activeDaysLast30: activity.rows.filter((a) => a.quizzes > 0).length,
+      activeDaysLast30: activity.rows.filter((a) => a.quizzes + a.lessons > 0).length,
     },
+    books,
     trend: trend.rows.map((r) => r.accuracy).reverse(),
     bySubject: bySubject.rows.map((r) => ({
       subject: r.subject,
@@ -139,9 +142,9 @@ export async function overview(userId, childId, locale = "uz") {
       minutes: Math.max(1, Math.round(r.duration_sec / 60)),
     })),
     achievements: ach.rows.map((a) => ({ id: a.id, title: loc(a.title, locale), unlockedAt: a.unlocked_at.toISOString() })),
-    activity: activity.rows.map((a) => ({ day: a.day, tests: a.quizzes, minutes: Math.round(a.duration_sec / 60) })),
+    activity: activity.rows.map((a) => ({ day: a.day, tests: a.quizzes, lessons: a.lessons, minutes: Math.round(a.duration_sec / 60) })),
     notes: [
-      "Natijalar faqat topshirilgan testlarga asoslanadi va bilim darajining aniq o‘lchovi emas.",
+      "Natijalar faqat topshirilgan testlar va darslik mashqlariga asoslanadi va bilim darajining aniq o‘lchovi emas.",
       "Vaqt testni boshlashdan tugatishgacha o‘tgan davrni ko‘rsatadi, shuning uchun taxminiy.",
     ],
   };
@@ -157,7 +160,7 @@ export async function deleteChild(userId, childId, confirmName) {
     // O‘quvchi (barcha sinf profillari) soniga qaraymiz
     if (new Set(rows.map((r) => r.person_id)).size === 1) throw new ApiError(409, "Oxirgi profilni o‘chirib bo‘lmaydi. Kerak bo‘lsa, akkauntni o‘chiring.");
     if (String(confirmName ?? "").trim().toLowerCase() !== child.name.trim().toLowerCase()) throw new ApiError(400, "Tasdiqlash uchun bolaning ismini aynan kiriting");
-    for (const t of ["parent_goals", "parent_messages", "child_visits"]) await c.query(`DELETE FROM ${t} WHERE person_id = $1`, [child.person_id]);
+    for (const t of ["parent_goals", "parent_messages", "child_visits", "chess_players", "chess_puzzles", "chess_lessons"]) await c.query(`DELETE FROM ${t} WHERE person_id = $1`, [child.person_id]);
     await c.query("DELETE FROM children WHERE person_id = $1 AND parent_id = $2", [child.person_id, userId]);
   });
 }

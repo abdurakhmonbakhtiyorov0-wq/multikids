@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BookOpen, ChartColumn, CircleAlert, CircleCheck, ClipboardList, House, Lock, LogIn, LogOut, Swords, Menu, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, TriangleAlert, UserRound, WifiOff, X, type LucideIcon } from "lucide-react";
+import { BookOpen, ChartColumn, CircleAlert, CircleCheck, ClipboardList, House, Lock, LogIn, LogOut, Swords, ChessKnight, Menu, Moon, PanelLeftClose, PanelLeftOpen, ShieldCheck, Sun, TriangleAlert, UserRound, WifiOff, X, type LucideIcon } from "lucide-react";
 import { rememberNext, useAuth } from "@/lib/auth";
 import { api, childStore } from "@/lib/api";
 import { readAppearance, saveAppearance } from "@/lib/appearance";
@@ -160,7 +160,11 @@ const subscribeSidebar = (cb: () => void) => {
   o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sidebar"] });
   return () => o.disconnect();
 };
+let sidebarTimer = 0;
 function setSidebarCollapsed(v: boolean) {
+  document.documentElement.dataset.sidebarMoving = "";
+  window.clearTimeout(sidebarTimer);
+  sidebarTimer = window.setTimeout(() => delete document.documentElement.dataset.sidebarMoving, 350);
   if (v) document.documentElement.dataset.sidebar = "collapsed";
   else delete document.documentElement.dataset.sidebar;
   try {
@@ -197,6 +201,7 @@ const NAV_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/tests", label: "Testlar", icon: ClipboardList },
   { href: "/darsliklar", label: "Darsliklar", icon: BookOpen },
   { href: "/duel", label: "Duel", icon: Swords },
+  { href: "/shaxmat", label: "Shaxmat", icon: ChessKnight },
   { href: "/progress", label: "Natijalar", icon: ChartColumn },
   { href: "/profile", label: "Profil", icon: UserRound },
   { href: "/parent", label: "Ota-onalar", icon: ShieldCheck },

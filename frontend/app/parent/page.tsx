@@ -6,15 +6,17 @@ import { useRouter } from "next/navigation";
 import { Flame, Info, Lock, Medal, Settings, ShieldCheck, TrendingUp, Users } from "lucide-react";
 import { AppHeader, Alert, Button, Card, Field, Ico, PageLoader } from "@/components/ui";
 import { GRADES, SUBJECT_BY_ID, gradeLabel, type Subject } from "@/lib/data";
-import { api, ApiError, childStore, isPending, parentStore, waitApproval } from "@/lib/api";
+import { api, ApiError, childStore, isPending, parentStore, waitApproval, type ParentBookReport } from "@/lib/api";
 import { dateLocale, useI18n } from "@/lib/i18n";
 import { useAuth, useRequireUser } from "@/lib/auth";
 import { AuthWall } from "@/components/AuthWall";
 import { ParentTools } from "@/components/parent/ParentTools";
+import { ParentBooks } from "@/components/parent/ParentBooks";
 
 type Overview = {
   child: { id: string; name: string; grade: number | null; subject: string | null; level: number; xp: number; balance: number; streak: number; bestStreak: number };
   totals: { tests: number; minutes: number; accuracy: number | null; activeDaysLast30: number };
+  books?: ParentBookReport;
   trend: number[];
   bySubject: { subject: Subject; grade: number; attempts: number; avgAccuracy: number; minutes: number; lastAt: string; reliable: boolean }[];
   missedQuestions: { id: string; subject: Subject; prompt: string; attempts: number; wrong: number }[];
@@ -354,6 +356,8 @@ function Dashboard({ onLocked }: { onLocked: () => void }) {
 
           <ParentTools childId={selected} childName={kids.find((k) => k.id === selected)?.name ?? ""} onLocked={onLocked} />
 
+          {data.books && <ParentBooks data={data.books} />}
+
           <Card>
             <h2 className="mb-2 text-xl font-black text-blue-950">
               <Ico icon={TrendingUp} className="text-blue-600" /> {t("Aniqlik dinamikasi")}
@@ -362,7 +366,7 @@ function Dashboard({ onLocked }: { onLocked: () => void }) {
           </Card>
 
           <Card>
-            <h2 className="mb-2 text-xl font-black text-blue-950">{t("Fanlar bo‘yicha")}</h2>
+            <h2 className="mb-2 text-xl font-black text-blue-950">{t("Testlar: fanlar bo‘yicha")}</h2>
             {data.bySubject.length === 0 ? (
               <p className="text-slate-500">{t("Hali ma’lumot yo‘q.")}</p>
             ) : (

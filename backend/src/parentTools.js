@@ -130,16 +130,20 @@ export async function updateSettings(userId, childId, s) {
 
 // ---------- Hisobotlar ----------
 
+/** Testlar va darslik mashqlari bitta ro‘yxatda: vaqt, aniqlik va fanlar hisoboti ikkalasidan olinadi. */
+const STUDY = `(SELECT child_id, subject, accuracy, correct, total, duration_sec, created_at, false AS lesson FROM results
+   UNION ALL SELECT child_id, subject, accuracy, correct, total, duration_sec, finished_at, true FROM book_sessions WHERE finished_at IS NOT NULL) study`;
+
 async function windowStats(ids, fromDays, toDays) {
   const { rows } = await pool.query(
-    `SELECT count(*)::int AS tests, coalesce(sum(duration_sec), 0)::int AS seconds,
+    `SELECT count(*) FILTER (WHERE NOT lesson)::int AS tests, count(*) FILTER (WHERE lesson)::int AS lessons, coalesce(sum(duration_sec), 0)::int AS seconds,
             coalesce(sum(correct), 0)::int AS correct, coalesce(sum(total), 0)::int AS answered
-       FROM results WHERE child_id = ANY($1::uuid[])
+       FROM ${STUDY} WHERE child_id = ANY($1::uuid[])
         AND created_at >= now() - make_interval(days => $2::int) AND created_at < now() - make_interval(days => $3::int)`,
     [ids, fromDays, toDays],
   );
   const r = rows[0];
-  return { tests: r.tests, minutes: Math.round(r.seconds / 60), accuracy: r.answered ? Math.round((r.correct / r.answered) * 100) : null };
+  return { tests: r.tests, lessons: r.lessons, minutes: Math.round(r.seconds / 60), accuracy: r.answered ? Math.round((r.correct / r.answered) * 100) : null };
 }
 
 /** Oxirgi 7 kun va undan oldingi 7 kun; eng yaxshi va eng qiyin fan; kunma-kun daqiqalar. */
@@ -148,7 +152,7 @@ export async function weeklyReport(ids, timezone) {
     windowStats(ids, 7, 0),
     windowStats(ids, 14, 7),
     pool.query(
-      `SELECT subject, round(avg(accuracy))::int AS acc, count(*)::int AS n FROM results
+      `SELECT subject, round(avg(accuracy))::int AS acc, count(*)::int AS n FROM ${STUDY}
         WHERE child_id = ANY($1::uuid[]) AND created_at >= now() - interval '7 days' GROUP BY subject ORDER BY acc DESC`,
       [ids],
     ),
@@ -318,6 +322,7 @@ export async function emailWeeklyReport(user, childId) {
     "",
     `Mashg‘ulot vaqti: ${w.current.minutes} daqiqa${delta(w.current.minutes, w.previous.minutes)}`,
     `Testlar: ${w.current.tests} ta${delta(w.current.tests, w.previous.tests)}`,
+    `Darslik mashqlari: ${w.current.lessons} ta${delta(w.current.lessons, w.previous.lessons)}`,
     `O‘rtacha aniqlik: ${w.current.accuracy ?? "—"}%`,
     w.bestSubject ? `Eng yaxshi fan: ${SUBJECT_TITLES[w.bestSubject.subject] ?? w.bestSubject.subject} (${w.bestSubject.accuracy}%)` : "",
     w.hardestSubject ? `Ko‘proq e’tibor kerak: ${SUBJECT_TITLES[w.hardestSubject.subject] ?? w.hardestSubject.subject} (${w.hardestSubject.accuracy}%)` : "",
